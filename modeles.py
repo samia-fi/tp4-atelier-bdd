@@ -19,6 +19,7 @@ class Machine(Base):
     derniere_revision: Mapped["str | None"]
 
     releves: Mapped[list["Releve"]] = relationship(back_populates="machine", order_by="Releve.horodatage")
+    interventions: Mapped[list["Intervention"]] = relationship(back_populates="machine", order_by="Intervention.date")
 
     def __repr__(self) -> str:
         return f"Machine({self.id!r}, {self.nom!r})"
@@ -38,4 +39,21 @@ class Releve(Base):
     machine: Mapped["Machine"] = relationship(back_populates="releves")
 
     def __repr__(self) -> str:
-      return f"Releve({self.machine_id!r}, {self.horodatage!r}, {self.temperature!r}, {self.vibration!r})"
+        return f"Releve({self.machine_id!r}, {self.horodatage!r}, {self.temperature!r}, {self.vibration!r})"
+
+
+# --- Bonus Étape 7 : le modèle Intervention -----------------------------------------------------
+class Intervention(Base):
+    """Une ligne de la table interventions."""
+    __tablename__ = "interventions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    machine_id: Mapped[str] = mapped_column(ForeignKey("machines.id"))
+    date: Mapped[str]
+    technicien: Mapped[str]
+    duree_min: Mapped[int] = mapped_column(CheckConstraint("duree_min > 0"))
+
+    machine: Mapped["Machine"] = relationship(back_populates="interventions")
+
+    def __repr__(self) -> str:
+        return f"Intervention({self.machine_id!r}, {self.date!r}, {self.technicien!r}, {self.duree_min!r})"
