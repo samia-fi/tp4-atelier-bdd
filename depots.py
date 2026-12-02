@@ -66,20 +66,53 @@ class DepotORM(Depot):
 
     def ajouter_machines(self, machines):
         """Une fiche JSON a exactement les noms de colonnes : Machine(**fiche)."""
-        raise NotImplementedError("à compléter")
+        with Session(self.moteur) as session, session.begin():
+            session.add_all(Machine(**fiche) for fiche in machines.values())
 
     def importer_releves(self, releves):
-        raise NotImplementedError("à compléter")
+        with Session(self.moteur) as session, session.begin():
+            objets = [
+                Releve(
+                    machine_id=machine_id,
+                    horodatage=horodatage.strftime(base.FORMAT_DATE),
+                    temperature=temperature,
+                    vibration=vibration,
+                )
+                for machine_id, horodatage, temperature, vibration in releves
+            ]
+            session.add_all(objets)
+            return len(objets)
 
     def moyennes(self):
-        raise NotImplementedError("à compléter")
+        requete = (
+            select(
+                Releve.machine_id,
+                func.round(func.avg(Releve.temperature), 1),
+                func.round(func.avg(Releve.vibration), 2),
+            )
+            .group_by(Releve.machine_id)
+            .order_by(Releve.machine_id)
+        )
+        with Session(self.moteur) as session:
+            return {machine_id: (temp, vib) for machine_id, temp, vib in session.execute(requete)}
 
     def alertes(self):
-        raise NotImplementedError("à compléter")
+        requete = (
+            select(Releve.machine_id, Releve.horodatage)
+            .join(Releve.machine)
+            .where(or_(Releve.temperature > Machine.temp_max, Releve.vibration > Machine.vib_max))
+            .order_by(Releve.horodatage, Releve.machine_id)
+        )
+        with Session(self.moteur) as session:
+            return [(machine_id, horodatage) for machine_id, horodatage in session.execute(requete)]
 
     def releves_de(self, machine_id):
         """On passe par la relation machine.releves : aucune requête écrite à la main."""
-        raise NotImplementedError("à compléter")
+        with Session(self.moteur) as session:
+            machine = session.get(Machine, machine_id)
+            if machine is None:
+                raise MachineInconnue(machine_id)
+            return [(r.horodatage, r.temperature, r.vibration) for r in machine.releves]
 
     # --- Étape 7
     def classement(self):
