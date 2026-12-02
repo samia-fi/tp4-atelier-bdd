@@ -164,4 +164,12 @@ def enregistrer_intervention(conn: sqlite3.Connection, machine_id: str, date: st
 def classement(conn: sqlite3.Connection) -> list[tuple[str, int]]:
     """[(machine, nombre de relevés en alerte)] pour TOUTES les machines, la plus alertée d'abord,
     à égalité par identifiant."""
-    raise NotImplementedError("à compléter")
+    cur = conn.execute("""
+        SELECT m.id, COUNT(r.id) AS nombre
+        FROM machines AS m
+        LEFT JOIN releves AS r
+            ON m.id = r.machine_id AND (r.temperature > m.temp_max OR r.vibration > m.vib_max)
+        GROUP BY m.id
+        ORDER BY nombre DESC, m.id
+    """)
+    return [(ligne[0], ligne[1]) for ligne in cur]
